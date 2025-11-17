@@ -108,67 +108,63 @@ def print_periods(periods):
 
 
 async def main():
-    await send("*Бот запущено!*\nМоніторинг черги 2.2\nПопередження: за 10 хв")
 
-    while True:
-        try:
-            now = dt.datetime.now()
-            future = add_minutes(now.hour, now.minute, NOTICE_MINUTES)
+    try:
+        now = dt.datetime.now()
+        future = add_minutes(now.hour, now.minute, NOTICE_MINUTES)
 
-            print(f"\n[{now.strftime('%H:%M:%S')}] Перевірка на {future[0]:02d}:{future[1]:02d}")
+        print(f"\n[{now.strftime('%H:%M:%S')}] Перевірка на {future[0]:02d}:{future[1]:02d}")
 
-            periods = scrape()
+        periods = scrape()
 
-            if periods:
-                print_periods(periods)
+        if periods:
+            print_periods(periods)
 
 
-                if future in periods["start"]:
-                    idx = periods["start"].index(future)
-                    end_time = periods["end"][idx]
-                    duration = (end_time[0] * 60 + end_time[1]) - (future[0] * 60 + future[1])
+            if future in periods["start"]:
+                idx = periods["start"].index(future)
+                end_time = periods["end"][idx]
+                duration = (end_time[0] * 60 + end_time[1]) - (future[0] * 60 + future[1])
 
-                    msg = (
-                        f"⚠️УВАГА!⚠️\n"
-                        f"Світло ❌ВИМКНЕТЬСЯ❌ через {NOTICE_MINUTES} хв!\n"
-                        f"Час: `{future[0]:02d}:{future[1]:02d}`\n"
-                        f"До: `{end_time[0]:02d}:{end_time[1]:02d}` ({format_duration(duration)})"
-                    )
-                    await send(msg)
+                msg = (
+                    f"⚠️УВАГА!⚠️\n"
+                    f"Світло ❌ВИМКНЕТЬСЯ❌ через {NOTICE_MINUTES} хв!\n"
+                    f"Час: `{future[0]:02d}:{future[1]:02d}`\n"
+                    f"До: `{end_time[0]:02d}:{end_time[1]:02d}` ({format_duration(duration)})"
+                )
+                await send(msg)
 
 
-                elif future in periods["end"]:
-                    idx = periods["end"].index(future)
-                    start_time = periods["start"][idx]
-                    next_idx = (idx + 1) % len(periods["start"])
-                    next_start = periods["start"][next_idx]
-                    next_end = periods["end"][next_idx]
+            elif future in periods["end"]:
+                idx = periods["end"].index(future)
+                start_time = periods["start"][idx]
+                next_idx = (idx + 1) % len(periods["start"])
+                next_start = periods["start"][next_idx]
+                next_end = periods["end"][next_idx]
 
-                    if next_start[0] >= future[0] or (next_start[0] <= 6 and future[0] >= 22):
-                        next_msg = f"Наступне відключення: `{next_start[0]:02d}:{next_start[1]:02d}` → `{next_end[0]:02d}:{next_end[1]:02d}`"
-                    else:
-                        next_msg = "😊Сьогодні більше відключень немає😊"
-
-                    msg = (
-                        f"*Світло ✔️УВІМКНЕТЬСЯ✔️ через {NOTICE_MINUTES} хв!\n"
-                        f"Час: `{future[0]:02d}:{future[1]:02d}`\n"
-                        f"{next_msg}"
-                    )
-                    await send(msg)
-
+                if next_start[0] >= future[0] or (next_start[0] <= 6 and future[0] >= 22):
+                    next_msg = f"Наступне відключення: `{next_start[0]:02d}:{next_start[1]:02d}` → `{next_end[0]:02d}:{next_end[1]:02d}`"
                 else:
-                    print("Змін не буде")
+                    next_msg = "😊Сьогодні більше відключень немає😊"
+
+                msg = (
+                    f"*Світло ✔️УВІМКНЕТЬСЯ✔️ через {NOTICE_MINUTES} хв!\n"
+                    f"Час: `{future[0]:02d}:{future[1]:02d}`\n"
+                    f"{next_msg}"
+                )
+                await send(msg)
 
             else:
-                print("Не вдалося отримати графік")
-                await send("Не вдалося отримати графік. Повторюю...")
+                print("Змін не буде")
 
-        except Exception as e:
-            print(f"Глобальна помилка: {e}")
-            await send(f"Помилка бота: `{e}`")
+        else:
+            print("Не вдалося отримати графік")
+            await send("Не вдалося отримати графік. Повторюю...")
 
-        print("Очікування 10 хв...\n")
-        await asyncio.sleep(600)
+    except Exception as e:
+        print(f"Глобальна помилка: {e}")
+        await send(f"Помилка бота: `{e}`")
+
 
 if __name__ == "__main__":
     try:
