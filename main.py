@@ -7,14 +7,15 @@ from dotenv import load_dotenv
 
 from selenium import webdriver
 from selenium.webdriver.common.by import By
-from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.chrome.service import Service
-from webdriver_manager.chrome import ChromeDriverManager
+from selenium.webdriver.chrome.options import Options
 
 from telegram import Bot
 
+# === ЗАВАНТАЖЕННЯ .env ===
 load_dotenv()
 
+# === КОНФІГУРАЦІЯ ===
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 CHAT_ID = os.getenv("CHAT_ID")
 URL = "https://energy-ua.info/cherga/2-2"
@@ -25,6 +26,7 @@ if not TELEGRAM_TOKEN or not CHAT_ID:
 
 bot = Bot(token=TELEGRAM_TOKEN)
 
+# === ФУНКЦІЇ ===
 def time_to_tuple(t: str):
     h, m = map(int, t.split(':'))
     return (h, m)
@@ -48,10 +50,6 @@ async def send(msg: str):
     except Exception as e:
         print(f"Telegram помилка: {e}")
 
-from selenium import webdriver
-from selenium.webdriver.chrome.service import Service
-from selenium.webdriver.chrome.options import Options
-
 def get_driver():
     options = Options()
     options.add_argument('--headless=new')
@@ -59,15 +57,16 @@ def get_driver():
     options.add_argument('--disable-dev-shm-usage')
     options.add_argument('--disable-gpu')
     options.add_argument('--disable-blink-features=AutomationControlled')
-    options.add_argument('--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36')
+    options.add_argument('--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36')
     options.add_argument('--disable-extensions')
+    options.add_argument('--disable-logging')
     options.add_argument('--remote-debugging-port=9222')
     options.add_experimental_option('useAutomationExtension', False)
 
-    # Використовуємо встановлений Chrome
+    # ШЛЯХ ДО CHROME (встановлений у Dockerfile)
     options.binary_location = "/usr/bin/google-chrome"
 
-    # Використовуємо встановлений chromedriver
+    # ШЛЯХ ДО CHROMEDRIVER (встановлений вручну)
     service = Service("/usr/local/bin/chromedriver")
     return webdriver.Chrome(service=service, options=options)
 
@@ -76,7 +75,7 @@ def scrape():
     try:
         driver = get_driver()
         driver.get(URL)
-        time.sleep(5)  # Збільшено для завантаження JS
+        time.sleep(5)
 
         container = driver.find_element(By.CLASS_NAME, "periods_items")
         spans = container.find_elements(By.TAG_NAME, "span")
@@ -120,32 +119,48 @@ async def check_once():
     periods = scrape()
     if periods:
         print_periods(periods)
+
         if future in periods["start"]:
             idx = periods["start"].index(future)
             end_time = periods["end"][idx]
             duration = (end_time[0] * 60 + end_time[1]) - (future[0] * 60 + future[1])
-            msg = f"*УВАГА!*\nСвітло *ВИМКНЕТЬСЯ* через {NOTICE_MINUTES} хв!\nЧас: `{future[0]:02d}:{future[1]:02d}`\nДо: `{end_time[0]:02d}:{end_time[1]:02d}` ({format_duration(duration)})"
+            msg = (
+                f"*УВАГА!*\n"
+                f"Світло *ВИМКНЕТЬСЯ* через {NOTICE_MINUTES} хв!\n"
+                f"Час: `{future[0]:02d}:{future[1]:02d}`\n"
+                f"До: `{end_time[0]:02d}:{end_time[1]:02d}` ({format_duration(duration)})"
+            )
             await send(msg)
+
         elif future in periods["end"]:
             idx = periods["end"].index(future)
             start_time = periods["start"][idx]
             next_idx = (idx + 1) % len(periods["start"])
             next_start = periods["start"][next_idx]
             next_end = periods["end"][next_idx]
-            next_msg = f"Наступне відключення: `{next_start[0]:02d}:{next_start[1]:02d}` → `{next_end[0]:02d}:{next_end[1]:02d}`" if next_start[0] >= future[0] or (next_start[0] <= 6 and future[0] >= 22) else "Сьогодні більше відключень немає"
-            msg = f"*Світло УВІМКНЕТЬСЯ* через {NOTICE_MINUTES} хв!\nЧас: `{future[0]:02d}:{future[1]:02d}`\nБуло вимкнено з: `{start_time[0]:02d}:{start_time[1]:02d}`\n{next_msg}"
+            next_msg = (
+                f"Наступне відключення: `{next_start[0]:02d}:{next_start[1]:02d}` → `{next_end[0]:02d}:{next_end[1]:02d}`"
+                if next_start[0] >= future[0] or (next_start[0] <= 6 and future[0] >= 22)
+                else "Сьогодні більше відключень немає"
+            )
+            msg = (
+                f"*Світло УВІМКНЕТЬСЯ* через {NOTICE_MINUTES} хв!\n"
+                f"Час: `{future[0]:02d}:{future[1]:02d}`\n"
+                f"Було вимкнено з: `{start_time[0]:02d}:{start_time[1]:02d}`\n"
+                f"{next_msg}"
+            )
             await send(msg)
+
         else:
             print("Змін не буде")
     else:
-        print("Не вдалося отримати графік")
         await send("Не вдалося отримати графік")
 
 async def main():
-    await send("*Бот запущено на Railway!*\nМоніторинг черги 2.2")
+    await send("*Бот запущено на Railway!*\nМоніторинг черги 2.2\nПопередження: за 10 хв")
     while True:
         await check_once()
-        await asyncio.sleep(600)  # 10 хв
+        await asyncio.sleep(600)  # 10 хвилин
 
 if __name__ == "__main__":
     asyncio.run(main())

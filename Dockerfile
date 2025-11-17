@@ -1,6 +1,6 @@
 FROM python:3.13-slim
 
-# Встановлюємо залежності + Chrome
+# Встановлюємо системні залежності + Chrome
 RUN apt-get update && \
     apt-get install -y \
     wget gnupg unzip xvfb \
@@ -19,12 +19,16 @@ RUN wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | apt-key add
     rm -rf /var/lib/apt/lists/*
 
 # Встановлюємо chromedriver (сумісний з Chrome)
-RUN CHROME_VERSION=$(google-chrome --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+') && \
-    DRIVER_VERSION=$(wget -qO- "https://chromedriver.storage.googleapis.com/LATEST_RELEASE_${CHROME_VERSION%%.*}" | head -n1) && \
+RUN CHROME_MAJOR=$(google-chrome --version | grep -oE '[0-9]+' | head -1) && \
+    DRIVER_VERSION=$(wget -qO- "https://chromedriver.storage.googleapis.com/LATEST_RELEASE_${CHROME_MAJOR}" | head -n1) && \
     wget -O /tmp/chromedriver.zip "https://chromedriver.storage.googleapis.com/${DRIVER_VERSION}/chromedriver_linux64.zip" && \
     unzip /tmp/chromedriver.zip -d /usr/local/bin/ && \
     chmod +x /usr/local/bin/chromedriver && \
     rm /tmp/chromedriver.zip
+
+# Перевірка версій (для логів)
+RUN echo "Chrome:" && google-chrome --version && \
+    echo "Chromedriver:" && chromedriver --version
 
 # Робоча директорія
 WORKDIR /app
