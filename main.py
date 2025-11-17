@@ -56,11 +56,13 @@ def get_driver():
     options.add_argument('--disable-gpu')
     options.add_argument('--disable-blink-features=AutomationControlled')
     options.add_argument('--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36')
-    options.add_argument('--display=:99')  # Для xvfb
-    options.add_argument('--remote-debugging-port=9222')
     options.add_argument('--disable-extensions')
     options.add_argument('--disable-logging')
+    options.add_argument('--remote-debugging-port=9222')
     options.add_experimental_option('useAutomationExtension', False)
+
+    # Використовуємо встановлений Chrome
+    options.binary_location = "/usr/bin/google-chrome"
 
     service = Service(ChromeDriverManager().install())
     return webdriver.Chrome(service=service, options=options)
