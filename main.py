@@ -48,6 +48,10 @@ async def send(msg: str):
     except Exception as e:
         print(f"Telegram помилка: {e}")
 
+from selenium import webdriver
+from selenium.webdriver.chrome.service import Service
+from selenium.webdriver.chrome.options import Options
+
 def get_driver():
     options = Options()
     options.add_argument('--headless=new')
@@ -57,14 +61,14 @@ def get_driver():
     options.add_argument('--disable-blink-features=AutomationControlled')
     options.add_argument('--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36')
     options.add_argument('--disable-extensions')
-    options.add_argument('--disable-logging')
     options.add_argument('--remote-debugging-port=9222')
     options.add_experimental_option('useAutomationExtension', False)
 
     # Використовуємо встановлений Chrome
     options.binary_location = "/usr/bin/google-chrome"
 
-    service = Service(ChromeDriverManager().install())
+    # Використовуємо встановлений chromedriver
+    service = Service("/usr/local/bin/chromedriver")
     return webdriver.Chrome(service=service, options=options)
 
 def scrape():
