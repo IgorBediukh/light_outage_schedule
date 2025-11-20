@@ -1,3 +1,23 @@
+# Environment
 .env
+*.pyc
 __pycache__/
 .venv/
+venv/
+env/
+
+# Data files
+data/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db

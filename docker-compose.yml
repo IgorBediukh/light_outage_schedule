@@ -1,0 +1,21 @@
+version: '3.8'
+
+services:
+  light-outage-bot:
+    build: .
+    container_name: light_outage_monitor
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - TZ=Europe/Kyiv
+    volumes:
+      - ./data:/app/data
+      - .:/app
+      - /etc/localtime:/etc/localtime:ro
+    shm_size: 2gb
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

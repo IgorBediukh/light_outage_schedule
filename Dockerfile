@@ -1,43 +1,54 @@
-FROM python:3.13-slim
+FROM python:3.11-slim
+# ====== 1.Local time ======
+RUN apt-get update && apt-get install -y tzdata && rm -rf /var/lib/apt/lists/*
 
-# Встановлюємо системні залежності + Chrome
-RUN apt-get update && \
-    apt-get install -y \
-    wget gnupg unzip xvfb \
-    libnss3 libatk1.0-0 libatk-bridge2.0-0 \
-    libcups2 libdbus-1-3 libdrm2 libgbm1 \
-    libxkbcommon0 libxcomposite1 libxdamage1 \
-    libxfixes3 libxrandr2 libasound2 libatspi2.0-0 \
-    libxss1 fonts-liberation ca-certificates && \
+# Встановлюємо часову зону Київ
+ENV TZ=Europe/Kyiv
+RUN ln -snf /usr/share/zoneinfo/Europe/Kyiv /etc/localtime && \
+    echo "Europe/Kyiv" > /etc/timezone
+
+# ====== 1. System deps ======
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    wget gnupg ca-certificates curl unzip lsb-release jq \
+    libnss3 libxss1 libasound2 libatk1.0-0 libatk-bridge2.0-0 \
+    libgtk-3-0 libgbm1 libxcomposite1 libxdamage1 libxrandr2 \
+    libcups2 fonts-liberation && \
     rm -rf /var/lib/apt/lists/*
 
-# Встановлюємо Google Chrome
-RUN wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | apt-key add - && \
-    echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list && \
-    apt-get update && \
-    apt-get install -y google-chrome-stable && \
+# ====== 2. Add Google Chrome repo ======
+RUN wget -q -O - https://dl.google.com/linux/linux_signing_key.pub \
+    | gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg && \
+    echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] \
+    https://dl.google.com/linux/chrome/deb/ stable main" \
+    > /etc/apt/sources.list.d/google-chrome.list
+
+# ====== 3. Install Chrome ======
+RUN apt-get update && apt-get install -y google-chrome-stable && \
     rm -rf /var/lib/apt/lists/*
 
-# Встановлюємо chromedriver (сумісний з Chrome)
-RUN CHROME_MAJOR=$(google-chrome --version | grep -oE '[0-9]+' | head -1) && \
-    DRIVER_VERSION=$(wget -qO- "https://chromedriver.storage.googleapis.com/LATEST_RELEASE_${CHROME_MAJOR}" | head -n1) && \
-    wget -O /tmp/chromedriver.zip "https://chromedriver.storage.googleapis.com/${DRIVER_VERSION}/chromedriver_linux64.zip" && \
-    unzip /tmp/chromedriver.zip -d /usr/local/bin/ && \
+# ====== 4. Install matching ChromeDriver ======
+RUN CHROME_VERSION=$(google-chrome --version | awk '{print $3}') && \
+    echo "Detected Chrome version: $CHROME_VERSION" && \
+    wget -q https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json \
+        -O /tmp/versions.json && \
+    CHROMEDRIVER_URL=$(jq -r --arg ver "$CHROME_VERSION" '.versions[] | select(.version == $ver) | .downloads.chromedriver[] | select(.platform == "linux64") | .url' /tmp/versions.json) && \
+    echo "Downloading ChromeDriver from: $CHROMEDRIVER_URL" && \
+    wget -O /tmp/chromedriver.zip "$CHROMEDRIVER_URL" && \
+    unzip /tmp/chromedriver.zip -d /tmp/chromedriver && \
+    mv /tmp/chromedriver/chromedriver-linux64/chromedriver /usr/local/bin/chromedriver && \
     chmod +x /usr/local/bin/chromedriver && \
-    rm /tmp/chromedriver.zip
+    rm -rf /tmp/chromedriver /tmp/chromedriver.zip /tmp/versions.json && \
+    chromedriver --version
 
-# Перевірка версій (для логів)
-RUN echo "Chrome:" && google-chrome --version && \
-    echo "Chromedriver:" && chromedriver --version
-
-# Робоча директорія
+# ====== 5. Python application ======
 WORKDIR /app
 
-# Копіюємо код
-COPY . .
-
-# Встановлюємо Python-залежності
+COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Запуск
-CMD ["python", "main.py"]
+COPY parser_energy_ua.py .
+COPY tgbot_outage_notification.py .
+COPY start.sh .
+RUN chmod +x start.sh
+
+CMD ["./start.sh"]
